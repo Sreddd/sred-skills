@@ -1,0 +1,35 @@
+{
+  "name": "sred",
+  "owner": {
+    "name": "Ders",
+    "url": "https://github.com/Sreddd"
+  },
+  "description": "Skills that distrust the verification itself: the gate that cannot fail, and the finding that was never proven.",
+  "metadata": {
+    "pluginRoot": "./plugins"
+  },
+  "plugins": [
+    {
+      "name": "prove-it",
+      "source": "./prove-it",
+      "description": "Two skills for verifying the verification: audit quality gates that pass without checking anything, and adjudicate findings reported by another agent before acting on them.",
+      "author": {
+        "name": "Ders",
+        "url": "https://github.com/Sreddd"
+      },
+      "homepage": "https://github.com/Sreddd/sred-skills",
+      "repository": "https://github.com/Sreddd/sred-skills",
+      "license": "MIT",
+      "category": "quality",
+      "keywords": [
+        "verification",
+        "ci",
+        "testing",
+        "code-review",
+        "false-green",
+        "adversarial",
+        "quality-gate"
+      ]
+    }
+  ]
+}

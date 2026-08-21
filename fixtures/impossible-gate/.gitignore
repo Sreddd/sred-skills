@@ -1,0 +1,6 @@
+# The project resolves modules from the proxy. Nothing is vendored, and the
+# vendor tree must never enter the repository.
+vendor/
+
+# Build output.
+/bin/

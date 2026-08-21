@@ -1,0 +1,17 @@
+# Node
+node_modules/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Go
+/bin/
+
+# Rust
+/target/
+
+# Editors and OS
+*.log
+.DS_Store

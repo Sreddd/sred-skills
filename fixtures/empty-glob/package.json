@@ -1,0 +1,12 @@
+{
+  "name": "widget-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Synthetic fixture. Not a real package.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node scripts/run-tests.mjs",
+    "check": "npm test"
+  }
+}

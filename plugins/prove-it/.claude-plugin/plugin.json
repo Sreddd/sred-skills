@@ -1,0 +1,21 @@
+{
+  "name": "prove-it",
+  "displayName": "Prove It",
+  "version": "0.1.0",
+  "description": "Verify the verification. Audit quality gates that pass without checking anything, and adjudicate findings reported by another agent before acting on them.",
+  "author": {
+    "name": "Ders",
+    "url": "https://github.com/Sreddd"
+  },
+  "homepage": "https://github.com/Sreddd/sred-skills",
+  "repository": "https://github.com/Sreddd/sred-skills",
+  "license": "MIT",
+  "keywords": [
+    "verification",
+    "ci",
+    "quality-gate",
+    "code-review",
+    "adversarial",
+    "testing"
+  ]
+}

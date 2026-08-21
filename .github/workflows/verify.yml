@@ -1,0 +1,161 @@
+name: Verify
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Read-only. The job inspects the tree; it never writes to it.
+permissions:
+  contents: read
+
+# One run per ref. A superseded run is cancelled instead of racing the new one.
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    strategy:
+      # Do not cancel the sibling version on the first red. Knowing whether a
+      # failure is version-specific is the reason the matrix exists.
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node ${{ matrix.node }}
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+
+      # No step in this workflow carries continue-on-error, and none ever will.
+      # A step marked continue-on-error reports a green check for a run that
+      # found problems: the failure is recorded and then discarded. That is the
+      # exact defect these two scripts exist to catch, so the workflow that runs
+      # them does not get to commit it. If a check is too noisy to block a
+      # merge, delete the check. Do not neuter it and keep the badge.
+      - name: Validate marketplace and skill structure
+        run: node scripts/validate.mjs
+
+      - name: Scan for absolute paths, addresses and credentials
+        run: node scripts/scan-leaks.mjs
+
+      # Domain diversity is a rule, so it gets a gate. Left to prose alone it is
+      # pattern 4 of this repository's own catalogue -- a promise with nothing
+      # enforcing it -- and the examples drift back onto one domain a commit at
+      # a time, each drift too small to argue with.
+      - name: Domain balance
+        run: node scripts/check-domains.mjs
+
+      # A clean scan and a broken scanner print the same thing. This step builds
+      # a throwaway tree that violates every rule the scanner enforces and
+      # requires a non-zero exit. The bait is generated here rather than committed,
+      # so the published tree needs no scanner exclusions and "clean" means the
+      # whole tree is clean.
+      #
+      # Each bait string is assembled from fragments so the literal never appears
+      # in this file. Otherwise the scanner correctly flags its own CI config, and
+      # the only ways out are an exclusion or a weaker pattern -- both of which are
+      # how a scanner stops scanning.
+      - name: Leak scanner must catch a planted leak
+        run: |
+          set -uo pipefail
+          probe="${RUNNER_TEMP}/leak-probe"
+          mkdir -p "$probe"
+          printf 'output written to C:%sUsers%sexample%sdist\n' '\\' '\\' '\\' > "$probe/win-path.txt"
+          printf 'mirrored to /%s/example/build\n' 'home'                    > "$probe/nix-path.txt"
+          printf 'maintainer: nobody%sexample.test\n' '@'                    > "$probe/contact.txt"
+          printf 'CI_TOKEN=%s_0000000000000000000000000000000000\n' 'ghp'    > "$probe/creds.txt"
+          node scripts/scan-leaks.mjs "$probe" && {
+            echo "::error::the leak probe passed. The scanner is not scanning."
+            exit 1
+          }
+          echo "Probe caught, as required."
+
+      # The plugin CLI is not installed on hosted runners. This step is OMITTED
+      # when the binary is absent and RUNS UNPROTECTED when it is present: no
+      # `|| true`, no continue-on-error, so a real validation failure fails the
+      # job. Omitting an unavailable check is honest. Running a check and
+      # swallowing its exit code is not, and it is worse than not running it,
+      # because it leaves a passing step where no verification happened.
+      - name: Plugin validate (omitted when the CLI is absent)
+        run: |
+          set -euo pipefail
+          if command -v claude >/dev/null 2>&1; then
+            echo "CLI found; validating."
+            claude plugin validate .
+          else
+            echo "CLI not installed on this runner. Step omitted, not bypassed."
+          fi
+
+  # The fixtures are not decoration: each plants a defect the skills must find.
+  # Until this job existed, the repository shipped a Go fixture and a Python
+  # fixture that no job ever executed -- pattern 4 of its own catalogue, missing
+  # gate, committed by the repository that sells the detector. Each fixture now
+  # runs in its own toolchain, and each asserts the exit code its README
+  # promises.
+  fixtures:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # empty-glob: the suite is green because the pattern matches nothing.
+      # A green exit here is the defect, so the assertion is inverted: the gate
+      # must pass while tests exist and are not collected.
+      - name: empty-glob reproduces (Node)
+        working-directory: fixtures/empty-glob
+        run: |
+          set -uo pipefail
+          test -f test/unit/resample.test.js || { echo "::error::fixture lost its test file"; exit 1; }
+          npm test; status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "::error::empty-glob no longer reproduces: the gate went red, so it now bites."
+            exit 1
+          fi
+          echo "Reproduced: tests on disk, gate green, nothing collected."
+
+      # impossible-gate: the Go test fails on purpose. It catches a real
+      # arithmetic bug, and the fixture's whole point is that CI never reaches
+      # it, because a step that cannot pass dies first. So the assertion is
+      # inverted here too: a green 'go test' would mean the planted bug healed
+      # and the fixture stopped demonstrating anything.
+      - name: impossible-gate still hides a real failure (Go)
+        working-directory: fixtures/impossible-gate
+        run: |
+          set -uo pipefail
+          go test ./... && {
+            echo "::error::impossible-gate no longer reproduces: the hidden test now passes."
+            exit 1
+          }
+          echo "Reproduced: a real failure sits in the tree, behind a gate that never runs."
+
+      # stale-report: the current code must import cleanly, otherwise the
+      # verdict exercise has nothing to adjudicate against.
+      - name: stale-report code is importable (Python)
+        working-directory: fixtures/stale-report
+        run: |
+          set -euo pipefail
+          python -m compileall -q src
+          python -c "import sys; sys.path.insert(0, 'src'); import ingest.receiver, ingest.retry, ingest.dedupe; print('modules import cleanly')"
