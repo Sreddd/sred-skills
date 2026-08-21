@@ -1,0 +1,11 @@
+# Normalize to LF in the repository, regardless of the contributor's platform.
+#
+# Without this, a checkout on Windows commits CRLF, and a CI runner then feeds
+# `\r` into every `run:` block. `set -euo pipefail` survives it; the lines after
+# it fail in ways that read as anything but a line-ending problem.
+* text=auto eol=lf
+
+# Binary, byte for byte.
+*.png binary
+*.jpg binary
+*.woff2 binary
